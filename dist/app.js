@@ -1,7 +1,54 @@
-(() => {
+(async () => {
   'use strict';
 
   const $ = s => document.querySelector(s);
+  const isText = value => typeof value === 'string' && value.trim().length > 0;
+  const optionalList = (value,valid) => value == null || (Array.isArray(value) && value.every(valid));
+  function validateCatalog(records) {
+    if (!Array.isArray(records)) throw new Error('Expected a catalog array');
+    const ids = new Set();
+    const note = value => isText(value?.ko) && isText(value?.family) && (value.en == null || typeof value.en === 'string');
+    const stage = value => ['foot','body','head'].includes(value?.phase) && optionalList(value.notes,note) &&
+      optionalList(value.publications,isText);
+    const reference = value => isText(value?.label) && /^https?:\/\//i.test(value.url);
+    const review = value => isText(value?.publisher) && Number.isFinite(value.score) && value.score >= 0 && value.score <= 100;
+    for (const [index,item] of records.entries()) {
+      if (!Number.isSafeInteger(item?.row) || item.row <= 0 || ids.has(item.row) || !isText(item.brand) || !isText(item.name) ||
+          (item.featuredOrder != null && (!Number.isSafeInteger(item.featuredOrder) || item.featuredOrder < 0)) ||
+          !optionalList(item.notes,note) || !optionalList(item.officialNotes,note) || !optionalList(item.reviewOverall,note) ||
+          !optionalList(item.stages,stage) || !optionalList(item.flavorReferences,reference) || !optionalList(item.reviews,review)) {
+        throw new Error('Invalid cigar entry at array position '+index);
+      }
+      ids.add(item.row);
+    }
+    return records;
+  }
+  async function readCatalog() {
+    const embedded = document.getElementById('catalog-json');
+    if (embedded) return validateCatalog(JSON.parse(embedded.textContent));
+    const response = await fetch('./data/cigars.json',{cache:'no-cache'});
+    if (!response.ok) throw new Error('Catalog response '+response.status);
+    return validateCatalog(await response.json());
+  }
+  async function loadCatalog() {
+    const message = $('#catalog-message');
+    const retry = $('#catalog-retry');
+    for (;;) {
+      retry.hidden = true;
+      message.textContent = '시가 목록을 불러오는 중입니다.';
+      try {
+        return await readCatalog();
+      } catch (error) {
+        console.error('BARO catalog:', error.message);
+        message.textContent = location.protocol === 'file:' && !document.getElementById('catalog-json')
+          ? '매장 기기에서는 BARO-CIGAR-LIST.html을 열어 주세요.'
+          : '시가 목록을 불러오지 못했습니다. 다시 시도해 주세요.';
+        retry.hidden = false;
+        await new Promise(resolve => retry.addEventListener('click',resolve,{once:true}));
+      }
+    }
+  }
+  const records = await loadCatalog();
   const paths = {
     compare:'<rect x="2.7" y="5" width="7.6" height="14" rx="1.6"/><rect x="13.7" y="5" width="7.6" height="14" rx="1.6"/><path d="M5.5 9h2M16.5 9h2"/>',
     bookmark:'<path d="M6.5 4.5h11v15l-5.5-3.7-5.5 3.7z"/>',
@@ -30,20 +77,21 @@
   const favoritesKey='baro-cigar-list-saved-v1';
   let saved = new Set();
   try { const persisted=JSON.parse(localStorage.getItem(favoritesKey)||localStorage.getItem('cigar-atlas-saved-v1')||'[]');if(Array.isArray(persisted)) saved=new Set(persisted.map(Number)); } catch {}
-  const sourceData = new Map((window.catalogData||[]).map(d=>[d.row,d]));
-  const reviews = new Map();
-  for (const review of window.catalogReviews||[]) {
-    if(!reviews.has(review.row)) reviews.set(review.row,[]);
-    reviews.get(review.row).push(review);
-  }
-  const items = window.shopInventory.map(raw=>{
-    const data=sourceData.get(raw.row)||{};
-    const item={...raw,...data, row:raw.row, brand:data.brand||raw.brand, name:data.name||raw.name, notes:data.notes||[]};
-    const brandAliases=Object.entries(aliases).filter(([key])=>norm(item.brand).includes(norm(key))||norm(raw.brand).includes(norm(key))).map(([,alias])=>alias);
-    item.searchable=[item.name,item.koName,item.brand,raw.name,raw.brand,...brandAliases,item.country,item.countryEn,item.company,item.vitola,item.wrapper,item.binder,item.filler,...Object.values(item.leafDetails||{}).flatMap(v=>Object.values(v||{})),...item.notes.flatMap(n=>[n.ko,n.en,families[n.family]?.ko,families[n.family]?.en])].filter(Boolean).map(norm).join('|');
+  const reviews = new Map(records.map(record => [record.row, record.reviews || []]));
+  const items = records.map(record => {
+    const item = {...record, notes:record.notes || []};
+    const brandAliases = Object.entries(aliases)
+      .filter(([key]) => norm(item.brand).includes(norm(key)) || norm(item.inventoryBrand).includes(norm(key)))
+      .map(([,alias]) => alias);
+    item.searchable = [item.name,item.koName,item.brand,item.inventoryName,item.inventoryBrand,...brandAliases,
+      item.country,item.countryEn,item.company,item.vitola,item.wrapper,item.binder,item.filler,
+      ...Object.values(item.leafDetails || {}).flatMap(value => Object.values(value || {})),
+      ...item.notes.flatMap(n => [n.ko,n.en,families[n.family]?.ko,families[n.family]?.en])]
+      .filter(Boolean).map(norm).join('|');
     return item;
   });
   const byRow=new Map(items.map(x=>[x.row,x]));
+  saved = new Set([...saved].filter(row => byRow.has(row)));
   const compareStorageKey = 'baro-cigar-list-compare-v1';
   const compareLimit = 2;
   let compareRows = [];
@@ -53,9 +101,8 @@
       compareRows = [...new Set(stored.map(Number))].filter(row => byRow.has(row)).slice(0,compareLimit);
     }
   } catch {}
-  const featureOrder=[217,3,56,94,289,171,25,193,100,16,55,125,263,169,207,172,270,77,216,273];
-  const priority=new Map(featureOrder.map((r,i)=>[r,i]));
-  const rank=x=>x.image?(priority.get(x.row)??(50+x.row)):x.source?500+x.row:1000+x.row;
+  const sortGroup = x => Number.isFinite(x.featuredOrder) ? 0 : x.image ? 1 : x.source ? 2 : 3;
+  const catalogOrder = (a,b) => sortGroup(a)-sortGroup(b) || (a.featuredOrder??a.row)-(b.featuredOrder??b.row) || a.row-b.row;
   const parseRoute=()=>{
     const [path,query='']=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
@@ -76,7 +123,7 @@
   function filtered(s) {
     const tokens=s.q.trim().split(/\s+/).filter(Boolean).map(norm);
     const filtered=items.filter(x=>(s.from!=='saved'||saved.has(x.row))&&(!s.brand||x.brand===s.brand)&&(!s.flavor||x.notes.some(n=>n.family===s.flavor))&&(!s.note||x.notes.some(n=>window.CigarWheel.noteKey(n)===s.note))&&tokens.every(t=>x.searchable.includes(t)));
-    return filtered.sort((a,b)=>s.sort==='name'?format.compare(a.name,b.name):s.sort==='brand'?(format.compare(a.brand,b.brand)||format.compare(a.name,b.name)):rank(a)-rank(b));
+    return filtered.sort((a,b)=>s.sort==='name'?format.compare(a.name,b.name):s.sort==='brand'?(format.compare(a.brand,b.brand)||format.compare(a.name,b.name)):catalogOrder(a,b));
   }
   function updateSavedCount(){
     $('#saved-count').hidden=!saved.size;$('#saved-count').textContent=saved.size;
@@ -198,7 +245,8 @@
     $('#note-constraint').hidden=!route.note;
     $('#note-constraint').innerHTML=route.note?'<button type="button" class="note-filter" data-clear-note>'+esc(noteLabel||'세부 노트')+icon('x')+'</button>':'';
     $('#clear-search').hidden=!route.q;$('.searchbox kbd').hidden=!!route.q;
-    const emptyHTML = !list.length ? '<div class="empty"><strong>'+(isSaved&&!saved.size?'저장한 시가가 없습니다.':'조건에 맞는 시가가 없습니다.')+'</strong><p>'+(isSaved&&!saved.size?'제품 카드의 북마크를 누르면 여기에 모입니다.':'검색어를 바꾸거나 필터를 초기화해 보세요.')+'</p><button type="button" class="outline-button" data-empty-action>'+(isSaved&&!saved.size?'라이브러리 보기':'필터 초기화')+'</button></div>' : '';
+    const emptyHTML = !items.length ? '<div class="empty"><strong>등록된 시가가 없습니다.</strong></div>' :
+      !list.length ? '<div class="empty"><strong>'+(isSaved&&!saved.size?'저장한 시가가 없습니다.':'조건에 맞는 시가가 없습니다.')+'</strong><p>'+(isSaved&&!saved.size?'제품 카드의 북마크를 누르면 여기에 모입니다.':'검색어를 바꾸거나 필터를 초기화해 보세요.')+'</p><button type="button" class="outline-button" data-empty-action>'+(isSaved&&!saved.size?'라이브러리 보기':'필터 초기화')+'</button></div>' : '';
     catalogScroll.setItems(list,emptyHTML,options);
   }
   function resetFilters() {
@@ -238,7 +286,7 @@
       const stage = item.stages.find(s => s.phase===key && s.notes?.length);
       const label = '<span class="stage-label"><b>'+span+'</b><small>'+ko+'</small></span>';
       if (!stage) return '';
-      const kind = stage.sourceKind === 'review' ? (stage.publications.length > 1 ? '종합' : '리뷰') :
+      const kind = stage.sourceKind === 'review' ? ((stage.publications?.length || 0) > 1 ? '종합' : '리뷰') :
         stage.sourceKind === 'distributor' ? '유통사' : '제조사';
       const credit = hasReviews ? '<small class="stage-credit">'+kind+'</small>' : '';
       return '<button class="stage-row" type="button" data-stage="'+key+'" aria-pressed="false">'+label+
@@ -474,6 +522,7 @@
   }
   if('scrollRestoration'in history)history.scrollRestoration='manual';
   window.addEventListener('hashchange',paint);window.addEventListener('pageshow',refit);window.addEventListener('resize',refit);
+  $('#catalog-loading').hidden = true;
   paint();
   document.fonts?.ready.then(refit);
 })();

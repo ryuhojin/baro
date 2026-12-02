@@ -191,7 +191,7 @@
 
   function render(container,{items=[],item,onFamilySearch,onNoteSearch}={}) {
     const compact=Boolean(item);
-    const inventory=items.length?items:(window.catalogData || []);
+    const inventory=items.length?items:(item?[item]:[]);
     const stock=readNotes(inventory);
     const personal=compact?readNotes([item]):new Map();
     const all=new Map(stock);

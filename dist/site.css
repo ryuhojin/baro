@@ -235,3 +235,6 @@ body.has-comparison{padding-bottom:calc(var(--compare-tray-height,106px) + 25px)
 }
 @media(max-width:365px){.compare-slot .compare-thumb{display:none}}
 @media(prefers-reduced-motion:reduce){#compare-tray{animation:none}}
+
+.catalog-loading{min-height:42vh;padding-block:3rem;color:var(--muted)}
+.catalog-loading button{margin-top:12px}

@@ -10,8 +10,6 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="wheel.css">
   <link rel="stylesheet" href="comparison-view.css">
-  <script src="inventory.js" defer></script>
-  <script src="catalog-data.js" defer></script>
   <script src="wheel.js" defer></script>
   <script src="comparison-view.js" defer></script>
   <script src="catalog-scroll.js" defer></script>
@@ -30,7 +28,11 @@
     </div>
   </header>
   <main id="main" tabindex="-1">
-    <div id="catalog-view">
+    <div id="catalog-loading" class="wrap catalog-loading">
+      <p id="catalog-message" role="status" aria-live="polite">시가 목록을 불러오는 중입니다.</p>
+      <button type="button" id="catalog-retry" class="outline-button" hidden>다시 불러오기</button>
+    </div>
+    <div id="catalog-view" hidden>
       <section class="hero">
         <div class="wrap hero-content">
           <div class="eyebrow light"><i></i> THE CIGAR LIBRARY</div>
