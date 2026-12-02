@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#23241e">
+  <title>BARO CIGAR LIST · 시가 라이브러리</title>
+  <meta name="description" content="매장 시가 목록에서 제품을 검색하고 제조사가 공개한 블렌드와 공식 자료·시음 리뷰에 담긴 향미를 확인하세요.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="wheel.css">
+  <link rel="stylesheet" href="comparison-view.css">
+  <script src="inventory.js" defer></script>
+  <script src="catalog-data.js" defer></script>
+  <script src="wheel.js" defer></script>
+  <script src="comparison-view.js" defer></script>
+  <script src="catalog-scroll.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">본문으로 이동</a>
+  <header class="masthead">
+    <div class="wrap nav-inner">
+      <a class="wordmark" href="#library" aria-label="BARO CIGAR LIST 라이브러리"><span class="baro-word">BARO <small>CIGAR LIST</small></span></a>
+      <nav aria-label="주 메뉴">
+        <a id="nav-library" href="#library">라이브러리</a>
+        <a id="nav-wheel" href="#wheel">플레이버 휠</a>
+      </nav>
+      <a href="#saved" class="saved-nav" id="nav-saved"><span data-icon="bookmark"></span><span>저장한 시가</span><b id="saved-count" hidden>0</b></a>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div id="catalog-view">
+      <section class="hero">
+        <div class="wrap hero-content">
+          <div class="eyebrow light"><i></i> THE CIGAR LIBRARY</div>
+          <h1>시가 라이브러리</h1>
+          <p>브랜드 공식 자료와 시음 리뷰로 살펴보는 시가의 풍미와 블렌드.</p>
+          <form class="searchbox" role="search" id="search-form"><span data-icon="search"></span><input id="search" type="search" aria-label="시가 검색" placeholder="시가 이름, 브랜드, 플레이버 검색" autocomplete="off" enterkeyhint="search"><button type="button" id="clear-search" aria-label="검색어 지우기" hidden><span data-icon="x"></span></button><kbd aria-hidden="true">/</kbd></form>
+        </div>
+      </section>
+      <section class="wrap catalog-section" aria-labelledby="collection-heading">
+        <div class="collection-head"><div><div class="eyebrow"><i></i> THE COLLECTION</div><div class="heading-line"><h2 id="collection-heading">시가 컬렉션</h2><span id="total-count" class="count-tag"></span></div></div><p class="edition"><span data-icon="book"></span> 2026년 9월 매장 목록</p></div>
+        <div class="filters">
+          <button type="button" id="reset-all" class="all-filter">전체 시가</button>
+          <label class="pick"><span data-icon="band"></span><span class="sr">브랜드 선택</span><select id="brand"></select><span data-icon="down"></span></label>
+          <label class="pick"><span data-icon="wheel"></span><span class="sr">플레이버 계열 선택</span><select id="flavor"></select><span data-icon="down"></span></label>
+          <label class="sort"><span data-icon="sort"></span><span class="sr">정렬</span><select id="sort"><option value="">기본순</option><option value="name">제품명순</option><option value="brand">브랜드순</option></select><span data-icon="down"></span></label>
+        </div>
+        <div id="note-constraint" class="note-constraint" hidden></div>
+        <div id="query-summary" aria-live="polite" class="sr"></div>
+        <div id="grid" class="card-grid" role="list" aria-labelledby="collection-heading"></div>
+        <div class="load-more" id="load-more-wrap"><button type="button" class="outline-button" id="load-more">더 보기 <span data-icon="down"></span></button></div>
+      </section>
+    </div>
+    <div id="guide-view" class="wrap subpage" hidden><div class="eyebrow"><i></i> FLAVOR GUIDE</div><h1>플레이버 휠</h1><p class="lead">안쪽에서 풍미 계열을, 바깥쪽에서 세부 노트를 선택해 시가를 찾아보세요.</p><div id="guide-wheel"></div></div>
+    <div id="detail-view" class="wrap detail-view" hidden></div>
+  </main>
+  <footer class="footer"><div class="wrap"><div class="foot-logo">BARO CIGAR LIST</div><p>매장 시가 라이브러리 <span>·</span> 2026. 09</p></div></footer>
+  <aside id="compare-tray" aria-label="시가 비교 목록" hidden>
+    <div class="compare-tray-inner">
+      <div class="compare-tray-header">
+        <div class="compare-tray-label"><span data-icon="compare"></span><strong>시가 비교</strong><span id="compare-count"></span></div>
+        <span id="compare-feedback" role="status" aria-live="polite" aria-atomic="true"></span>
+      </div>
+      <div class="compare-tray-body">
+        <div id="compare-slots"></div>
+        <button type="button" id="open-comparison" disabled>비교하기</button>
+      </div>
+    </div>
+  </aside>
+  <dialog id="comparison-dialog" aria-labelledby="comparison-heading"></dialog>
+</body>
+</html>
