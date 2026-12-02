@@ -376,7 +376,7 @@
     return '<section class="detail-panel" id="spec-section"><h2>제조 정보와 규격</h2><dl class="facts">'+
       facts.map(([label,value]) => fact(label,value)).join('')+'</dl></section>';
   }
-  function showDetail() {
+  function showDetail(step = 0) {
     const x=byRow.get(route.row);
     if(!x){history.replaceState(null,'',routeURL(route,route.from));paint();return;}
     catalogScroll.suspend();
@@ -393,7 +393,7 @@
     
     const overview=art(x,index);
     $('#detail-view').innerHTML='<div class="detail-bar"><a class="back" data-back href="'+esc(routeURL(route,route.from))+'">'+icon('prev')+'목록으로</a><div class="pager"><span>'+(browseAll?'전체 시가 · ':'')+count+'</span><div>'+btn(-1,'이전')+btn(1,'다음')+'</div></div></div>'+
-      '<article><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1">'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
+      '<article'+(step ? ' data-step-direction="'+(step>0?'next':'previous')+'"' : '')+'><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1">'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
       '<div class="detail-jumps" role="group" aria-label="상세 정보 바로가기">'+
       '<button type="button" data-jump="spec">'+icon('size')+'제조·규격</button>'+
       '<button type="button" data-jump="leaf">'+icon('band')+'담뱃잎 구성</button>'+
@@ -402,7 +402,7 @@
       '<section class="detail-panel" id="leaf-section"><h2>담뱃잎 구성</h2>'+leafPanel(x)+
       (x.blendScope?'<p class="scope-note">'+esc(x.blendScope)+'</p>':'')+'</section>'+flavorPanel(x)+'</div>'+
       (scopes?'<aside class="inventory-note"><p class="scope-note">'+scopes+'</p></aside>':'')+'</article>'+
-      '<div class="touch-pager" aria-label="시가 넘기기"><div class="wrap">'+btn(-1,'이전',true)+'<span>'+(browseAll?'전체 시가':'좌우로 넘기기')+' <b>'+count+'</b></span>'+btn(1,'다음',true)+'</div></div>';
+      '<div class="touch-pager" role="group" aria-label="시가 이동"><div class="wrap">'+btn(-1,'이전',true)+'<span>'+(browseAll?'전체 시가 ':'')+'<b>'+count+'</b></span>'+btn(1,'다음',true)+'</div></div>';
     if (x.notes.length) {
       showPhase(x,'all');
       const disclosure = $('#wheel-disclosure');
@@ -417,7 +417,7 @@
     const index=list.findIndex(x=>x.row===route.row);
     const row=list[(index+dir+list.length)%list.length].row;
     history.replaceState(null,'',routeURL(route,'detail',row));
-    route=parseRoute();showDetail();window.scrollTo(0,0);
+    route=parseRoute();showDetail(dir);window.scrollTo(0,0);
     $('.detail-intro h1')?.focus({preventScroll:true});
   }
   function paint() {
@@ -489,22 +489,6 @@
     else if(el.hasAttribute('data-empty-action')){if(route.from==='saved'&&!saved.size)location.hash='library';else resetFilters();}
     else if(el.classList.contains('skip')){event.preventDefault();$('#main').focus();}
   });
-  let start=null;
-  const detail=$('#detail-view');
-  detail.addEventListener('touchstart',e=>{
-    if(e.touches.length!==1||e.target.closest('button,a,input,select,summary,dialog,.cw-zoom-pane,.cw-actionable')){start=null;return;}
-    const p=e.touches[0];start={x:p.clientX,y:p.clientY};
-  },{passive:true});
-  detail.addEventListener('touchmove',e=>{
-    if(!start||e.touches.length!==1){start=null;return;}
-    const p=e.touches[0];if(Math.abs(p.clientY-start.y)>20&&Math.abs(p.clientY-start.y)>Math.abs(p.clientX-start.x))start=null;
-  },{passive:true});
-  detail.addEventListener('touchcancel',()=>{start=null;},{passive:true});
-  detail.addEventListener('touchend',e=>{
-    if(!start||e.touches.length)return;
-    const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y;start=null;
-    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)switchItem(dx<0?1:-1);
-  },{passive:true});
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') {
       const badge = $('.review-badge[open]');

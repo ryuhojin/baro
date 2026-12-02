@@ -72,7 +72,17 @@ html:has(#catalog-view:not([hidden])){overflow-anchor:none}
 .empty{grid-column:1/-1;border:1px dashed #d2cbbb;text-align:center;padding:48px 20px;border-radius:8px}.empty strong{display:block;font-size:1.2rem}.empty p{color:var(--muted);margin:4px 0 15px;font-size:.93rem}
 .footer{border-top:1px solid var(--line);color:#777165}.footer>.wrap{display:flex;justify-content:space-between;align-items:center;padding:20px 0}.foot-logo{font:1.3rem var(--serif);letter-spacing:-.05em}.footer p{font-size:.78rem}.footer p span{padding:0 4px}
 .subpage{padding:46px 0 60px;min-height:70vh}.subpage h1{font-size:clamp(2.4rem,4vw,3.5rem);margin-top:10px}.lead{margin:9px 0 31px;color:var(--muted)}
-.detail-view{padding-top:18px;padding-bottom:56px;touch-action:pan-y pinch-zoom}
+.detail-view{padding-top:18px;padding-bottom:56px}
+.on-detail #main{overflow-x:clip}
+@media (prefers-reduced-motion:no-preference){
+  .detail-view article[data-step-direction="next"]{--detail-entry:min(24vw,12rem)}
+  .detail-view article[data-step-direction="previous"]{--detail-entry:max(-24vw,-12rem)}
+  .detail-view article[data-step-direction]{animation:detail-appear 320ms cubic-bezier(.18,.76,.25,1)}
+}
+@keyframes detail-appear{
+  from{transform:translateX(var(--detail-entry));opacity:.25}
+  to{transform:translateX(0);opacity:1}
+}
 .detail-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px;min-height:42px}.back,.pager,.pager>div{display:inline-flex;align-items:center;gap:8px}.back,.pager{font-size:.87rem;color:#5c584c}.pager{gap:10px}.pager>div{gap:3px}.pager button{display:grid;place-items:center;min-height:35px;min-width:35px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}.pager button:disabled{opacity:.35;cursor:default}
 .detail-top{position:relative;display:grid;grid-template-columns:1fr 1.08fr;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:9px;overflow:visible}
 .detail-art{position:relative;min-width:0;overflow:hidden;border-radius:8px 0 0 8px}.detail-art>.artwork{height:100%;min-height:260px;border-bottom:0}.detail-art .origin{bottom:17px;left:18px}

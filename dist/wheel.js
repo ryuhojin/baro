@@ -346,8 +346,7 @@
       dialogStatus=node('div','cw-dialog-status');
       dialogStatus.setAttribute('aria-live','polite');
       dialog.append(top,toolbar,pane,dialogStatus);
-      // Keep dialog gestures and arrow keys local when the detail viewer enables swipe navigation.
-      for(const type of ['touchstart','touchmove','touchend','keydown'])dialog.addEventListener(type,e=>e.stopPropagation());
+      dialog.addEventListener('keydown',event=>event.stopPropagation());
       dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
       const thisDialog=dialog;
       function closeOnNavigation(){if(thisDialog.open)thisDialog.close();}

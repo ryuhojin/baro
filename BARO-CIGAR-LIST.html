@@ -82,7 +82,17 @@ html:has(#catalog-view:not([hidden])){overflow-anchor:none}
 .empty{grid-column:1/-1;border:1px dashed #d2cbbb;text-align:center;padding:48px 20px;border-radius:8px}.empty strong{display:block;font-size:1.2rem}.empty p{color:var(--muted);margin:4px 0 15px;font-size:.93rem}
 .footer{border-top:1px solid var(--line);color:#777165}.footer>.wrap{display:flex;justify-content:space-between;align-items:center;padding:20px 0}.foot-logo{font:1.3rem var(--serif);letter-spacing:-.05em}.footer p{font-size:.78rem}.footer p span{padding:0 4px}
 .subpage{padding:46px 0 60px;min-height:70vh}.subpage h1{font-size:clamp(2.4rem,4vw,3.5rem);margin-top:10px}.lead{margin:9px 0 31px;color:var(--muted)}
-.detail-view{padding-top:18px;padding-bottom:56px;touch-action:pan-y pinch-zoom}
+.detail-view{padding-top:18px;padding-bottom:56px}
+.on-detail #main{overflow-x:clip}
+@media (prefers-reduced-motion:no-preference){
+  .detail-view article[data-step-direction="next"]{--detail-entry:min(24vw,12rem)}
+  .detail-view article[data-step-direction="previous"]{--detail-entry:max(-24vw,-12rem)}
+  .detail-view article[data-step-direction]{animation:detail-appear 320ms cubic-bezier(.18,.76,.25,1)}
+}
+@keyframes detail-appear{
+  from{transform:translateX(var(--detail-entry));opacity:.25}
+  to{transform:translateX(0);opacity:1}
+}
 .detail-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px;min-height:42px}.back,.pager,.pager>div{display:inline-flex;align-items:center;gap:8px}.back,.pager{font-size:.87rem;color:#5c584c}.pager{gap:10px}.pager>div{gap:3px}.pager button{display:grid;place-items:center;min-height:35px;min-width:35px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}.pager button:disabled{opacity:.35;cursor:default}
 .detail-top{position:relative;display:grid;grid-template-columns:1fr 1.08fr;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:9px;overflow:visible}
 .detail-art{position:relative;min-width:0;overflow:hidden;border-radius:8px 0 0 8px}.detail-art>.artwork{height:100%;min-height:260px;border-bottom:0}.detail-art .origin{bottom:17px;left:18px}
@@ -1068,8 +1078,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       dialogStatus=node('div','cw-dialog-status');
       dialogStatus.setAttribute('aria-live','polite');
       dialog.append(top,toolbar,pane,dialogStatus);
-      // Keep dialog gestures and arrow keys local when the detail viewer enables swipe navigation.
-      for(const type of ['touchstart','touchmove','touchend','keydown'])dialog.addEventListener(type,e=>e.stopPropagation());
+      dialog.addEventListener('keydown',event=>event.stopPropagation());
       dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
       const thisDialog=dialog;
       function closeOnNavigation(){if(thisDialog.open)thisDialog.close();}
@@ -1924,7 +1933,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return '<section class="detail-panel" id="spec-section"><h2>제조 정보와 규격</h2><dl class="facts">'+
       facts.map(([label,value]) => fact(label,value)).join('')+'</dl></section>';
   }
-  function showDetail() {
+  function showDetail(step = 0) {
     const x=byRow.get(route.row);
     if(!x){history.replaceState(null,'',routeURL(route,route.from));paint();return;}
     catalogScroll.suspend();
@@ -1941,7 +1950,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     
     const overview=art(x,index);
     $('#detail-view').innerHTML='<div class="detail-bar"><a class="back" data-back href="'+esc(routeURL(route,route.from))+'">'+icon('prev')+'목록으로</a><div class="pager"><span>'+(browseAll?'전체 시가 · ':'')+count+'</span><div>'+btn(-1,'이전')+btn(1,'다음')+'</div></div></div>'+
-      '<article><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1">'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
+      '<article'+(step ? ' data-step-direction="'+(step>0?'next':'previous')+'"' : '')+'><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1">'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
       '<div class="detail-jumps" role="group" aria-label="상세 정보 바로가기">'+
       '<button type="button" data-jump="spec">'+icon('size')+'제조·규격</button>'+
       '<button type="button" data-jump="leaf">'+icon('band')+'담뱃잎 구성</button>'+
@@ -1950,7 +1959,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       '<section class="detail-panel" id="leaf-section"><h2>담뱃잎 구성</h2>'+leafPanel(x)+
       (x.blendScope?'<p class="scope-note">'+esc(x.blendScope)+'</p>':'')+'</section>'+flavorPanel(x)+'</div>'+
       (scopes?'<aside class="inventory-note"><p class="scope-note">'+scopes+'</p></aside>':'')+'</article>'+
-      '<div class="touch-pager" aria-label="시가 넘기기"><div class="wrap">'+btn(-1,'이전',true)+'<span>'+(browseAll?'전체 시가':'좌우로 넘기기')+' <b>'+count+'</b></span>'+btn(1,'다음',true)+'</div></div>';
+      '<div class="touch-pager" role="group" aria-label="시가 이동"><div class="wrap">'+btn(-1,'이전',true)+'<span>'+(browseAll?'전체 시가 ':'')+'<b>'+count+'</b></span>'+btn(1,'다음',true)+'</div></div>';
     if (x.notes.length) {
       showPhase(x,'all');
       const disclosure = $('#wheel-disclosure');
@@ -1965,7 +1974,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const index=list.findIndex(x=>x.row===route.row);
     const row=list[(index+dir+list.length)%list.length].row;
     history.replaceState(null,'',routeURL(route,'detail',row));
-    route=parseRoute();showDetail();window.scrollTo(0,0);
+    route=parseRoute();showDetail(dir);window.scrollTo(0,0);
     $('.detail-intro h1')?.focus({preventScroll:true});
   }
   function paint() {
@@ -2037,22 +2046,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     else if(el.hasAttribute('data-empty-action')){if(route.from==='saved'&&!saved.size)location.hash='library';else resetFilters();}
     else if(el.classList.contains('skip')){event.preventDefault();$('#main').focus();}
   });
-  let start=null;
-  const detail=$('#detail-view');
-  detail.addEventListener('touchstart',e=>{
-    if(e.touches.length!==1||e.target.closest('button,a,input,select,summary,dialog,.cw-zoom-pane,.cw-actionable')){start=null;return;}
-    const p=e.touches[0];start={x:p.clientX,y:p.clientY};
-  },{passive:true});
-  detail.addEventListener('touchmove',e=>{
-    if(!start||e.touches.length!==1){start=null;return;}
-    const p=e.touches[0];if(Math.abs(p.clientY-start.y)>20&&Math.abs(p.clientY-start.y)>Math.abs(p.clientX-start.x))start=null;
-  },{passive:true});
-  detail.addEventListener('touchcancel',()=>{start=null;},{passive:true});
-  detail.addEventListener('touchend',e=>{
-    if(!start||e.touches.length)return;
-    const p=e.changedTouches[0],dx=p.clientX-start.x,dy=p.clientY-start.y;start=null;
-    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)switchItem(dx<0?1:-1);
-  },{passive:true});
   document.addEventListener('keydown',e=>{
     if (e.key === 'Escape') {
       const badge = $('.review-badge[open]');
