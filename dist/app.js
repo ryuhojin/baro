@@ -4,31 +4,49 @@
   const $ = s => document.querySelector(s);
   const isText = value => typeof value === 'string' && value.trim().length > 0;
   const optionalList = (value,valid) => value == null || (Array.isArray(value) && value.every(valid));
-  function validateCatalog(records) {
-    if (!Array.isArray(records)) throw new Error('Expected a catalog array');
+  const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isRow = value => Number.isSafeInteger(value) && value > 0;
+  const listFields = ['row','brand','name','koName','storePick'];
+  function joinCatalog(list, details) {
+    if (!Array.isArray(list) || !isObject(details)) throw new Error('Expected an inventory array and details object');
+    for (const key of Object.keys(details)) {
+      if (!isRow(Number(key)) || String(Number(key)) !== key) throw new Error('Invalid detail ID: '+key);
+    }
     const ids = new Set();
     const note = value => isText(value?.ko) && isText(value?.family) && (value.en == null || typeof value.en === 'string');
     const stage = value => ['foot','body','head'].includes(value?.phase) && optionalList(value.notes,note) &&
       optionalList(value.publications,isText);
     const reference = value => isText(value?.label) && /^https?:\/\//i.test(value.url);
     const review = value => isText(value?.publisher) && Number.isFinite(value.score) && value.score >= 0 && value.score <= 100;
-    for (const [index,item] of records.entries()) {
-      if (!Number.isSafeInteger(item?.row) || item.row <= 0 || ids.has(item.row) || !isText(item.brand) || !isText(item.name) ||
-          (item.featuredOrder != null && (!Number.isSafeInteger(item.featuredOrder) || item.featuredOrder < 0)) ||
-          !optionalList(item.notes,note) || !optionalList(item.flavoringNotes,note) || !optionalList(item.officialNotes,note) || !optionalList(item.reviewOverall,note) ||
-          !optionalList(item.stages,stage) || !optionalList(item.flavorReferences,reference) || !optionalList(item.reviews,review)) {
-        throw new Error('Invalid cigar entry at array position '+index);
+    return list.map((entry, index) => {
+      if (!isObject(entry) || !isRow(entry.row) || ids.has(entry.row) || !isText(entry.brand) || !isText(entry.name) ||
+          ('koName' in entry && typeof entry.koName !== 'string') || ('storePick' in entry && typeof entry.storePick !== 'boolean')) {
+        throw new Error('Invalid inventory entry at array position '+index);
       }
-      ids.add(item.row);
-    }
-    return records;
+      ids.add(entry.row);
+      const detail = Object.hasOwn(details, entry.row) ? details[entry.row] : {};
+      if (!isObject(detail) || listFields.some(key => Object.hasOwn(detail, key)) ||
+          !optionalList(detail.notes,note) || !optionalList(detail.flavoringNotes,note) || !optionalList(detail.officialNotes,note) || !optionalList(detail.reviewOverall,note) ||
+          !optionalList(detail.stages,stage) || !optionalList(detail.flavorReferences,reference) || !optionalList(detail.reviews,review)) {
+        throw new Error('Invalid details for cigar '+entry.row);
+      }
+      return {...detail, ...entry};
+    });
+  }
+  async function fetchData(file) {
+    const response = await fetch('./data/'+file, {cache:'no-cache'});
+    if (!response.ok) throw new Error(file+' returned '+response.status);
+    return response.json();
   }
   async function readCatalog() {
-    const embedded = document.getElementById('catalog-json');
-    if (embedded) return validateCatalog(JSON.parse(embedded.textContent));
-    const response = await fetch('./data/cigars.json',{cache:'no-cache'});
-    if (!response.ok) throw new Error('Catalog response '+response.status);
-    return validateCatalog(await response.json());
+    const list = document.getElementById('catalog-json');
+    const details = document.getElementById('cigar-details-json');
+    if (list || details) {
+      if (!list || !details) throw new Error('Incomplete embedded cigar catalog');
+      return joinCatalog(JSON.parse(list.textContent), JSON.parse(details.textContent));
+    }
+    const [inventory, byId] = await Promise.all([fetchData('cigars.json'), fetchData('cigar-details.json')]);
+    return joinCatalog(inventory, byId);
   }
   async function loadCatalog() {
     const message = $('#catalog-message');
@@ -111,8 +129,8 @@
       compareRows = [...new Set(stored.map(Number))].filter(row => byRow.has(row)).slice(0,compareLimit);
     }
   } catch {}
-  const sortGroup = x => Number.isFinite(x.featuredOrder) ? 0 : x.image ? 1 : x.source ? 2 : 3;
-  const catalogOrder = (a,b) => sortGroup(a)-sortGroup(b) || (a.featuredOrder??a.row)-(b.featuredOrder??b.row) || a.row-b.row;
+  const sortGroup = x => x.storePick ? 0 : x.image ? 1 : x.source ? 2 : 3;
+  const catalogOrder = (a,b) => sortGroup(a)-sortGroup(b);
   const parseRoute=()=>{
     const [path,query='']=location.hash.slice(1).split('?');
     const params=new URLSearchParams(query);
@@ -223,7 +241,8 @@
   }
   function card(x,i,total) {
     const meta=x.koName&&x.koName!==x.name?x.koName:(x.vitola||'');
-    return '<article class="card" role="listitem" aria-posinset="'+(i+1)+'" aria-setsize="'+total+'"><a class="card-link" data-open="'+x.row+'" href="'+esc(routeURL(route,'detail',x.row))+'">'+art(x,i)+'<div class="card-info"><p class="brandline">'+esc(x.brand)+'</p><h3>'+esc(x.name)+'</h3>'+(meta?'<p class="ko-name">'+esc(meta)+'</p>':'')+tags(x,3)+'</div></a>'+itemActions(x)+'</article>';
+    const pick=x.storePick===true?'<span class="store-pick-badge"><span aria-hidden="true">★</span>스토어 픽</span>':'';
+    return '<article class="card" role="listitem" aria-posinset="'+(i+1)+'" aria-setsize="'+total+'"><a class="card-link" data-open="'+x.row+'" href="'+esc(routeURL(route,'detail',x.row))+'">'+pick+art(x,i)+'<div class="card-info"><p class="brandline">'+esc(x.brand)+'</p><h3>'+esc(x.name)+'</h3>'+(meta?'<p class="ko-name">'+esc(meta)+'</p>':'')+tags(x,3)+'</div></a>'+itemActions(x)+'</article>';
   }
   const catalogScroll = window.createCatalogScroll($('#grid'),$('#load-more'),card);
   function options(sel,initial,arr) {

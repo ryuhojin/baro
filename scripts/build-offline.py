@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""", re.IGNORECASE)
 SCRIPT_TAG = re.compile(r"<script\b[^>]*>\s*</script\s*>", re.IGNORECASE)
+MAX_SAFE_ROW = 2**53 - 1
+LIST_FIELDS = {"row", "brand", "name", "koName", "storePick"}
 
 
 def attribute(tag, name):
@@ -68,18 +70,70 @@ def inline_styles(reference):
     return "<style>\n" + css + "\n</style>"
 
 
-def build():
-    items = json.loads((DIST / "data" / "cigars.json").read_text(encoding="utf-8"))
-    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+def read_json(filename):
+    def reject_constant(value):
+        raise ValueError(f"Invalid JSON constant {value}")
+
+    path = DIST / "data" / filename
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+    except ValueError as error:
+        raise ValueError(f"Invalid dist/data/{filename}: {error}") from error
+
+
+def read_catalog():
+    items = read_json("cigars.json")
+    if not isinstance(items, list):
         raise ValueError("dist/data/cigars.json must be an array of cigar objects")
+    listed_ids = set()
+    for index, item in enumerate(items):
+        where = f"dist/data/cigars.json entry {index + 1}"
+        if not isinstance(item, dict):
+            raise ValueError(f"{where} must be an object")
+        row = item.get("row")
+        if type(row) not in (int, float) or not 1 <= row <= MAX_SAFE_ROW or int(row) != row:
+            raise ValueError(f"{where} needs a positive, JavaScript-safe integer row")
+        key = str(int(row))
+        if key in listed_ids:
+            raise ValueError(f"{where} repeats row {key}")
+        if any(not isinstance(item.get(field), str) or not item[field].strip() for field in ("brand", "name")):
+            raise ValueError(f"{where} needs a nonblank brand and name")
+        if "koName" in item and not isinstance(item["koName"], str):
+            raise ValueError(f"{where} needs a string koName when provided")
+        if "storePick" in item and not isinstance(item["storePick"], bool):
+            raise ValueError(f"{where} needs a boolean storePick when provided")
+        listed_ids.add(key)
+
+    source_details = read_json("cigar-details.json")
+    if not isinstance(source_details, dict):
+        raise ValueError("dist/data/cigar-details.json must be an object keyed by row")
+    details = {}
+    for key, detail in source_details.items():
+        if not re.fullmatch(r"[1-9][0-9]*", key) or len(key) > 16 or int(key) > MAX_SAFE_ROW:
+            raise ValueError(f"Invalid row key in dist/data/cigar-details.json: {key!r}")
+        if key not in listed_ids:
+            continue
+        where = f"dist/data/cigar-details.json row {key}"
+        if not isinstance(detail, dict):
+            raise ValueError(f"{where} must be an object")
+        misplaced = LIST_FIELDS.intersection(detail)
+        if misplaced:
+            fields = ", ".join(sorted(misplaced))
+            raise ValueError(f"Move {fields} from {where} to dist/data/cigars.json")
+        details[key] = detail
+    return items, details
+
+
+def build():
+    items, details = read_catalog()
 
     images = {"mark.svg"}
-    for item in items:
-        image = item.get("image")
+    for row, detail in details.items():
+        image = detail.get("image")
         if image is None or image == "":
             continue
         if not isinstance(image, str):
-            raise ValueError(f"Expected an image path for row {item.get('row')}")
+            raise ValueError(f"Expected an image path in dist/data/cigar-details.json row {row}")
         images.add(image)
     assets = {image: asset_url(image) for image in sorted(images)}
     html = (DIST / "index.html").read_text(encoding="utf-8")
@@ -120,6 +174,7 @@ def build():
     html = html.replace("</head>", "<style>/*!\n" + license_text + "\n*/</style>\n</head>", 1)
     boot = [
         '<script type="application/json" id="catalog-json">' + json_for_html(items) + "</script>",
+        '<script type="application/json" id="cigar-details-json">' + json_for_html(details) + "</script>",
         "<script>window.assetImages=" + json_for_html(assets) + ";</script>",
         *scripts,
     ]

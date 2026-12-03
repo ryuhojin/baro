@@ -50,6 +50,18 @@ h1,h2,h3,p{margin:0}.hero h1,.subpage h1{font-family:var(--sans);font-size:clamp
 .card-grid{--catalog-columns:3;display:grid;grid-template-columns:repeat(var(--catalog-columns),minmax(0,1fr));gap:22px;overflow-anchor:none}
 html:has(#catalog-view:not([hidden])){overflow-anchor:none}
 .catalog-row{grid-column:1/-1;display:grid;grid-template-columns:inherit;column-gap:inherit;min-width:0}
+.card:has(.store-pick-badge){container-type:inline-size}
+.store-pick-badge{
+  position:absolute;z-index:1;top:9px;left:9px;display:inline-flex;align-items:center;gap:.3em;
+  padding:.26em .55em;border-radius:4px;background:var(--olive);color:#fffaf0;
+  font-size:.78rem;font-weight:650;line-height:1.4;white-space:nowrap;pointer-events:none
+}
+.store-pick-badge [aria-hidden]{color:#f0cf90;line-height:1}
+@media(max-width:560px){.store-pick-badge{top:5px;left:5px}}
+@container(max-width:11.75rem){
+  .card:has(.store-pick-badge) .item-actions{max-width:max(2.75rem,calc(100cqi - 5.75rem));flex-wrap:wrap;justify-content:flex-end}
+  .card:has(.store-pick-badge) .item-actions button{flex:none}
+}
 .card{background:var(--surface);border:1px solid #ded9cf;border-radius:8px;position:relative;overflow:hidden;transition:box-shadow .18s,transform .18s}
 .card:hover{box-shadow:0 5px 17px #45351e13;transform:translateY(-2px)}.card-link{display:block;height:100%}.card-link:focus-visible{outline-offset:-4px}
 .artwork{position:relative;isolation:isolate;display:flex;justify-content:center;align-items:center;height:clamp(155px,14.15vw,209px);overflow:hidden;background:radial-gradient(ellipse at 64% 22%,#f1ebdf,transparent 70%),linear-gradient(120deg,#e7dfce,#e3d6bf);border-bottom:1px solid #dcd5c6}
