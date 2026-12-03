@@ -278,14 +278,9 @@
   const phases=[['foot','풋','초반'],['body','바디','중반'],['head','헤드','후반']];
   function leafPanel(item) {
     return '<div class="leaf-layers">'+layers.map(([key,title,ko])=>{
-      const part=item.leafDetails?.[key]||{};
-      const known=part.origin||part.variety||part.character;
-      const fallback=!known&&item[key];
+      const fields = window.BaroLeafInfo.fields(item, key);
       return '<section class="leaf-layer"><h3>'+title+' <small>'+ko+'</small></h3><dl>'+
-        '<dt>산지</dt><dd>'+esc(part.origin||'공식 자료 미확인')+'</dd>'+
-        '<dt>품종</dt><dd>'+esc(part.variety||'세부 품종 미확인')+'</dd>'+
-        (part.character?'<dt>특징</dt><dd>'+esc(part.character)+'</dd>':'')+
-        (fallback?'<dt>공개 표기</dt><dd>'+esc(fallback)+'</dd>':'')+
+        fields.map(([label,value])=>'<dt>'+label+'</dt><dd>'+esc(value)+'</dd>').join('')+
         '</dl></section>';
     }).join('')+'</div>';
   }

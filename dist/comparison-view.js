@@ -67,18 +67,10 @@
   }
 
   function leafFor(item, key) {
-    const leaf = item.leafDetails?.[key] || {};
-    if (!leaf.origin && !leaf.variety && !leaf.character && !item[key]) return missing('공식 자료 미확인');
     const block = node('dl', 'compare-leaf');
-    const add = (label, value) => {
-      const valueNode = node('dd');
-      valueNode.append(value || missing());
-      block.append(node('dt', '', label), valueNode);
-    };
-    add('산지', leaf.origin);
-    add('품종', leaf.variety);
-    if (!leaf.variety && leaf.character) add('특징', leaf.character);
-    if (!leaf.origin && !leaf.variety && !leaf.character && item[key]) add('공개 표기', item[key]);
+    for (const [label, value] of window.BaroLeafInfo.fields(item, key)) {
+      block.append(node('dt', '', label), node('dd', '', value));
+    }
     return block;
   }
 
