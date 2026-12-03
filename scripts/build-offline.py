@@ -18,7 +18,7 @@ DIST = ROOT / "dist"
 CSS_URL = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)""", re.IGNORECASE)
 SCRIPT_TAG = re.compile(r"<script\b[^>]*>\s*</script\s*>", re.IGNORECASE)
 MAX_SAFE_ROW = 2**53 - 1
-LIST_FIELDS = {"row", "brand", "name", "koName", "storePick"}
+LIST_FIELDS = {"row", "brand", "name", "koName", "storePick", "status"}
 
 
 def attribute(tag, name):
@@ -86,6 +86,7 @@ def read_catalog():
     if not isinstance(items, list):
         raise ValueError("dist/data/cigars.json must be an array of cigar objects")
     listed_ids = set()
+    visible_items = {}
     for index, item in enumerate(items):
         where = f"dist/data/cigars.json entry {index + 1}"
         if not isinstance(item, dict):
@@ -102,7 +103,12 @@ def read_catalog():
             raise ValueError(f"{where} needs a string koName when provided")
         if "storePick" in item and not isinstance(item["storePick"], bool):
             raise ValueError(f"{where} needs a boolean storePick when provided")
+        status = item.get("status", "입고")
+        if status not in ("입고", "품절", "삭제"):
+            raise ValueError(f"{where} status must be 입고, 품절 or 삭제")
         listed_ids.add(key)
+        if status != "삭제":
+            visible_items[key] = item
 
     source_details = read_json("cigar-details.json")
     if not isinstance(source_details, dict):
@@ -111,7 +117,7 @@ def read_catalog():
     for key, detail in source_details.items():
         if not re.fullmatch(r"[1-9][0-9]*", key) or len(key) > 16 or int(key) > MAX_SAFE_ROW:
             raise ValueError(f"Invalid row key in dist/data/cigar-details.json: {key!r}")
-        if key not in listed_ids:
+        if key not in visible_items:
             continue
         where = f"dist/data/cigar-details.json row {key}"
         if not isinstance(detail, dict):
@@ -121,7 +127,7 @@ def read_catalog():
             fields = ", ".join(sorted(misplaced))
             raise ValueError(f"Move {fields} from {where} to dist/data/cigars.json")
         details[key] = detail
-    return items, details
+    return list(visible_items.values()), details
 
 
 def build():

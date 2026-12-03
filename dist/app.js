@@ -6,7 +6,8 @@
   const optionalList = (value,valid) => value == null || (Array.isArray(value) && value.every(valid));
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const isRow = value => Number.isSafeInteger(value) && value > 0;
-  const listFields = ['row','brand','name','koName','storePick'];
+  const listFields = ['row','brand','name','koName','storePick','status'];
+  const stockStatuses = new Set(['입고','품절','삭제']);
   function joinCatalog(list, details) {
     if (!Array.isArray(list) || !isObject(details)) throw new Error('Expected an inventory array and details object');
     for (const key of Object.keys(details)) {
@@ -18,20 +19,24 @@
       optionalList(value.publications,isText);
     const reference = value => isText(value?.label) && /^https?:\/\//i.test(value.url);
     const review = value => isText(value?.publisher) && Number.isFinite(value.score) && value.score >= 0 && value.score <= 100;
-    return list.map((entry, index) => {
+    const visible = [];
+    for (const [index, entry] of list.entries()) {
       if (!isObject(entry) || !isRow(entry.row) || ids.has(entry.row) || !isText(entry.brand) || !isText(entry.name) ||
-          ('koName' in entry && typeof entry.koName !== 'string') || ('storePick' in entry && typeof entry.storePick !== 'boolean')) {
+          ('koName' in entry && typeof entry.koName !== 'string') || ('storePick' in entry && typeof entry.storePick !== 'boolean') ||
+          ('status' in entry && !stockStatuses.has(entry.status))) {
         throw new Error('Invalid inventory entry at array position '+index);
       }
       ids.add(entry.row);
+      if (entry.status === '삭제') continue;
       const detail = Object.hasOwn(details, entry.row) ? details[entry.row] : {};
       if (!isObject(detail) || listFields.some(key => Object.hasOwn(detail, key)) ||
           !optionalList(detail.notes,note) || !optionalList(detail.flavoringNotes,note) || !optionalList(detail.officialNotes,note) || !optionalList(detail.reviewOverall,note) ||
           !optionalList(detail.stages,stage) || !optionalList(detail.flavorReferences,reference) || !optionalList(detail.reviews,review)) {
         throw new Error('Invalid details for cigar '+entry.row);
       }
-      return {...detail, ...entry};
-    });
+      visible.push({...detail, ...entry, status:entry.status ?? '입고'});
+    }
+    return visible;
   }
   async function fetchData(file) {
     const response = await fetch('./data/'+file, {cache:'no-cache'});
@@ -94,7 +99,10 @@
   };
   const favoritesKey='baro-cigar-list-saved-v1';
   let saved = new Set();
-  try { const persisted=JSON.parse(localStorage.getItem(favoritesKey)||localStorage.getItem('cigar-atlas-saved-v1')||'[]');if(Array.isArray(persisted)) saved=new Set(persisted.map(Number)); } catch {}
+  try {
+    const persisted = JSON.parse(localStorage.getItem(favoritesKey) || localStorage.getItem('cigar-atlas-saved-v1') || '[]');
+    if (Array.isArray(persisted)) saved = new Set(persisted.map(Number).filter(isRow));
+  } catch {}
   const reviews = new Map(records.map(record => [record.row, record.reviews || []]));
   const items = records.map(record => {
     const timed = (record.stages || []).filter(stage => stage.phase && stage.notes?.length);
@@ -119,7 +127,7 @@
     return item;
   });
   const byRow=new Map(items.map(x=>[x.row,x]));
-  saved = new Set([...saved].filter(row => byRow.has(row)));
+  const visibleSavedCount = () => [...saved].filter(row => byRow.has(row)).length;
   const compareStorageKey = 'baro-cigar-list-compare-v1';
   const compareLimit = 2;
   let compareRows = [];
@@ -154,7 +162,8 @@
     return filtered.sort((a,b)=>s.sort==='name'?format.compare(a.name,b.name):s.sort==='brand'?(format.compare(a.brand,b.brand)||format.compare(a.name,b.name)):catalogOrder(a,b));
   }
   function updateSavedCount(){
-    $('#saved-count').hidden=!saved.size;$('#saved-count').textContent=saved.size;
+    const count = visibleSavedCount();
+    $('#saved-count').hidden=!count;$('#saved-count').textContent=count;
   }
   const savedButton=x=>'<button type="button" class="save-btn" data-save="'+x.row+'" aria-pressed="'+saved.has(x.row)+'" aria-label="'+esc(x.name)+' 저장">'+icon('bookmark')+'</button>';
   const imageURL=x=>window.assetImages?.[x]||x;
@@ -232,9 +241,10 @@
       }
     }
   }
-  function art(x,tone=0) {
+  function art(x,tone=0,showSoldOut=false) {
     const shot=x.image?'<img class="product-shot" src="'+esc(imageURL(x.image))+'" alt="'+esc(x.brand+' '+x.name)+'" loading="lazy" decoding="async">':'<div class="brand-plate" aria-label="브랜드 표기"><img src="'+esc(imageURL('mark.svg'))+'" alt=""><strong>'+esc(x.brand)+'</strong></div>';
-    return '<div class="artwork tone-'+(tone%4)+'">'+shot+(x.country?'<span class="origin">'+icon('pin')+esc(x.country)+'</span>':'')+'</div>';
+    const stock=showSoldOut?'<span class="sold-out-badge">품절</span>':'';
+    return '<div class="artwork tone-'+(tone%4)+'">'+shot+stock+(x.country?'<span class="origin">'+icon('pin')+esc(x.country)+'</span>':'')+'</div>';
   }
   function tags(x,max) {
     return x.notes.length?'<div class="tags">'+x.notes.slice(0,max).map(n=>'<span class="tag"><i style="--dot:'+(families[n.family]?.color||'#877966')+'"></i>'+esc(n.ko)+'</span>').join('')+'</div>':'';
@@ -242,7 +252,8 @@
   function card(x,i,total) {
     const meta=x.koName&&x.koName!==x.name?x.koName:(x.vitola||'');
     const pick=x.storePick===true?'<span class="store-pick-badge"><span aria-hidden="true">★</span>스토어 픽</span>':'';
-    return '<article class="card" role="listitem" aria-posinset="'+(i+1)+'" aria-setsize="'+total+'"><a class="card-link" data-open="'+x.row+'" href="'+esc(routeURL(route,'detail',x.row))+'">'+pick+art(x,i)+'<div class="card-info"><p class="brandline">'+esc(x.brand)+'</p><h3>'+esc(x.name)+'</h3>'+(meta?'<p class="ko-name">'+esc(meta)+'</p>':'')+tags(x,3)+'</div></a>'+itemActions(x)+'</article>';
+    const soldOut=x.status==='품절';
+    return '<article class="card'+(soldOut?' is-sold-out':'')+'" role="listitem" aria-posinset="'+(i+1)+'" aria-setsize="'+total+'"><a class="card-link" data-open="'+x.row+'" href="'+esc(routeURL(route,'detail',x.row))+'">'+pick+art(x,i,soldOut)+'<div class="card-info"><p class="brandline">'+esc(x.brand)+'</p><h3>'+esc(x.name)+'</h3>'+(meta?'<p class="ko-name">'+esc(meta)+'</p>':'')+tags(x,3)+'</div></a>'+itemActions(x)+'</article>';
   }
   const catalogScroll = window.createCatalogScroll($('#grid'),$('#load-more'),card);
   function options(sel,initial,arr) {
@@ -264,6 +275,7 @@
   function drawCards(options) {
     list=filtered(route);
     const isSaved=route.from==='saved';
+    const emptySaved=isSaved && !visibleSavedCount();
     const hasFilters=Boolean(route.q||route.brand||route.flavor||route.note);
     $('#collection-heading').textContent=isSaved?'저장한 시가':hasFilters?'검색 결과':'시가 컬렉션';
     $('#total-count').textContent=String(list.length);
@@ -275,7 +287,7 @@
     $('#note-constraint').innerHTML=route.note?'<button type="button" class="note-filter" data-clear-note>'+esc(noteLabel||'세부 노트')+icon('x')+'</button>':'';
     $('#clear-search').hidden=!route.q;$('.searchbox kbd').hidden=!!route.q;
     const emptyHTML = !items.length ? '<div class="empty"><strong>등록된 시가가 없습니다.</strong></div>' :
-      !list.length ? '<div class="empty"><strong>'+(isSaved&&!saved.size?'저장한 시가가 없습니다.':'조건에 맞는 시가가 없습니다.')+'</strong><p>'+(isSaved&&!saved.size?'제품 카드의 북마크를 누르면 여기에 모입니다.':'검색어를 바꾸거나 필터를 초기화해 보세요.')+'</p><button type="button" class="outline-button" data-empty-action>'+(isSaved&&!saved.size?'라이브러리 보기':'필터 초기화')+'</button></div>' : '';
+      !list.length ? '<div class="empty"><strong>'+(emptySaved?'저장한 시가가 없습니다.':'조건에 맞는 시가가 없습니다.')+'</strong><p>'+(emptySaved?'제품 카드의 북마크를 누르면 여기에 모입니다.':'검색어를 바꾸거나 필터를 초기화해 보세요.')+'</p><button type="button" class="outline-button" data-empty-action>'+(emptySaved?'라이브러리 보기':'필터 초기화')+'</button></div>' : '';
     catalogScroll.setItems(list,emptyHTML,options);
   }
   function resetFilters() {
@@ -413,8 +425,10 @@
     const scopes=[...new Set(scope)].map(esc).join(' ');
     
     const overview=art(x,index);
+    const soldOut=x.status==='품절';
+    const stock=soldOut?' <span class="sold-out-badge" id="detail-stock-status">품절</span>':'';
     $('#detail-view').innerHTML='<div class="detail-bar"><a class="back" data-back href="'+esc(routeURL(route,route.from))+'">'+icon('prev')+'목록으로</a><div class="pager"><span>'+(browseAll?'전체 시가 · ':'')+count+'</span><div>'+btn(-1,'이전')+btn(1,'다음')+'</div></div></div>'+
-      '<article'+(step ? ' data-step-direction="'+(step>0?'next':'previous')+'"' : '')+'><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1">'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
+      '<article'+(step ? ' data-step-direction="'+(step>0?'next':'previous')+'"' : '')+'><div class="detail-top"><div class="detail-art">'+overview+itemActions(x)+'</div><div class="detail-intro"><div class="intro-topline"><p class="brandline">'+esc(x.brand)+stock+'</p>'+reviewBadges(x)+'</div><h1 tabindex="-1"'+(soldOut?' aria-describedby="detail-stock-status"':'')+'>'+esc(x.name)+'</h1>'+(x.koName&&x.koName!==x.name?'<p class="ko-name">'+esc(x.koName)+'</p>':'')+'</div></div>'+
       '<div class="detail-jumps" role="group" aria-label="상세 정보 바로가기">'+
       '<button type="button" data-jump="spec">'+icon('size')+'제조·규격</button>'+
       '<button type="button" data-jump="leaf">'+icon('band')+'담뱃잎 구성</button>'+
@@ -507,7 +521,7 @@
       fromList=true;
     }
     else if(el.hasAttribute('data-back')&&fromList){event.preventDefault();history.back();}
-    else if(el.hasAttribute('data-empty-action')){if(route.from==='saved'&&!saved.size)location.hash='library';else resetFilters();}
+    else if(el.hasAttribute('data-empty-action')){if(route.from==='saved'&&!visibleSavedCount())location.hash='library';else resetFilters();}
     else if(el.classList.contains('skip')){event.preventDefault();$('#main').focus();}
   });
   document.addEventListener('keydown',e=>{

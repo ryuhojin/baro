@@ -25,6 +25,7 @@
     heading.setAttribute('role', 'columnheader');
     if (item.brand) heading.append(node('span', 'compare-brand', item.brand));
     heading.append(node('span', 'compare-name', item.name || item.koName));
+    if (item.status === '품절') heading.append(node('span', 'sold-out-badge', '품절'));
     return heading;
   }
 

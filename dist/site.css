@@ -57,6 +57,17 @@ html:has(#catalog-view:not([hidden])){overflow-anchor:none}
   font-size:.78rem;font-weight:650;line-height:1.4;white-space:nowrap;pointer-events:none
 }
 .store-pick-badge [aria-hidden]{color:#f0cf90;line-height:1}
+.sold-out-badge{
+  display:inline-flex;align-items:center;justify-content:center;width:max-content;
+  padding:.18rem .5rem;border-radius:4px;background:#49453e;color:#fffaf2;
+  font:700 .82rem/1.4 var(--sans);letter-spacing:0;white-space:nowrap
+}
+.card.is-sold-out .product-shot{filter:saturate(.32) drop-shadow(-3px 7px 4px #37251026);opacity:.6}
+.card.is-sold-out .brand-plate{filter:saturate(.32);opacity:.65}
+.card .artwork .sold-out-badge{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+.detail-intro .sold-out-badge{margin-inline-start:.32rem;vertical-align:middle}
+.compare-product .sold-out-badge{margin-block-start:.3rem}
+@media(max-width:380px){.card .artwork .sold-out-badge{left:45%}}
 @media(max-width:560px){.store-pick-badge{top:5px;left:5px}}
 @container(max-width:11.75rem){
   .card:has(.store-pick-badge) .item-actions{max-width:max(2.75rem,calc(100cqi - 5.75rem));flex-wrap:wrap;justify-content:flex-end}
