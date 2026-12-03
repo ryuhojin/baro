@@ -25,8 +25,11 @@
 | `reviews` | 규격까지 일치하는 리뷰를 해당 제품의 배열에 넣습니다. 각 리뷰에는 `publisher`(매체), `score`(100점 기준 숫자), `year`(발표 연도), `url`(원문 링크), `title`(리뷰 제목)을 기록합니다. |
 | `image` | 사진을 `dist/images/`에 넣고 `images/파일명.webp`처럼 `dist/`를 기준으로 한 경로를 기록합니다. |
 | `featuredOrder` | 추천 순서를 지정할 품목에만 숫자를 입력합니다. |
+| `vitola`, `lengthMm`, `ring` | 같은 제품·규격의 이름, 길이(mm), 링 게이지를 기록합니다. 원문에 인치가 있으면 `lengthInches`에 `"3¾"`처럼 기록해 함께 표시할 수 있습니다. 규격표가 이미지로만 제공되는 제품은 이미지 속 수치도 확인하세요. |
 
 래퍼·바인더·필러를 수정할 때는 같은 제품과 규격의 제조사 자료를 확인하고 원문 링크를 함께 갱신하세요. 본사와 유통사의 산지 표기가 충돌하면 해당 제품의 본사 자료를 우선합니다. 구간별 노트(`stages`)는 초반(`foot`)·중반(`body`)·후반(`head`) 모두에 같은 규격의 실제 시음 근거가 있을 때 입력합니다. 한두 구간만 확인된 제품은 확인된 맛을 `notes`의 전체 향미로 보여줍니다. `flavorReferences`에는 실제 사용한 향미 원문의 이름과 URL을 남깁니다. 가향 여부만 확인된 제품은 `flavoringNotes`와 `flavoringScope`로 따로 설명합니다.
+
+구간별 설명(`stages[].summary`)은 “보리와 구운 밀의 고소한 풍미, 은은한 오크 향의 조화”처럼 짧게 씁니다. 향의 강도나 변화는 원문에 근거가 있을 때 표현합니다.
 
 제품 사진은 규격·판본을 대조한 실물 이미지로 올립니다. 신규 사진의 제품 페이지와 원본 경로는 `imageReference`에 기록합니다. 토스카노 가리발디 사진은 Velq1958의 원본을 배경 분리·회전 후 WebP로 변환했습니다. [원본 사진](https://commons.wikimedia.org/wiki/File:ToscanoGaribaldi.jpg) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 

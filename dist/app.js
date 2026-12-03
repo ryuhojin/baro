@@ -87,6 +87,9 @@
       if (!noteIndex.has(key)) noteIndex.set(key,note);
     }
     const item = {...record, notes:[...noteIndex.values()], stages:complete ? timed : []};
+    if (item.lengthMm) {
+      item.lengthLabel = item.lengthMm + ' mm' + (item.lengthInches ? ' (' + item.lengthInches + '인치)' : '');
+    }
     const brandAliases = Object.entries(aliases)
       .filter(([key]) => norm(item.brand).includes(norm(key)) || norm(item.inventoryBrand).includes(norm(key)))
       .map(([,alias]) => alias);
@@ -270,7 +273,7 @@
     for(const k of ['brand','flavor','sort']){const el=$('#'+k);el.value=route[k];el.dataset.active=String(Boolean(route[k]));}
     refit();drawCards(options);
   }
-  const fact=(heading,value)=>'<dt>'+heading+'</dt><dd'+(!value?' class="unknown"':'')+'>'+esc(value||'공식 자료 미확인')+'</dd>';
+  const fact=(heading,value)=>'<dt>'+heading+'</dt><dd'+(!value?' class="unknown"':'')+'>'+esc(value||'미확인')+'</dd>';
   const layers=[['wrapper','래퍼','겉을 감싸는 잎'],['binder','바인더','속잎을 모아 감싸는 잎'],['filler','필러','안을 채우는 잎']];
   const phases=[['foot','풋','초반'],['body','바디','중반'],['head','헤드','후반']];
   function leafPanel(item) {
@@ -375,7 +378,7 @@
   function specifications(item) {
     const facts = [
       ['제조국',item.country], ['회사',item.company], ['비톨라 · 규격',item.vitola],
-      ['길이',item.lengthMm ? item.lengthMm+' mm' : ''], ['링 게이지',item.ring], ['강도',item.strengthLabel]
+      ['길이',item.lengthLabel], ['링 게이지',item.ring], ['강도',item.strengthLabel]
     ];
     return '<section class="detail-panel" id="spec-section"><h2>제조 정보와 규격</h2><dl class="facts">'+
       facts.map(([label,value]) => fact(label,value)).join('')+'</dl></section>';

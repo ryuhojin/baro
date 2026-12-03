@@ -147,7 +147,7 @@
     const specs = section(table, '기본 정보');
     for (const [key, label] of [['country','제조국'], ['company','회사'], ['strengthLabel','강도'], ['vitola','비톨라 · 규격'], ['lengthMm','길이'], ['ring','링 게이지']]) {
       addRow(specs, key, label, entries, item => {
-        if (key === 'lengthMm' && item.lengthMm) return item.lengthMm + ' mm';
+        if (key === 'lengthMm' && item.lengthMm) return item.lengthLabel || item.lengthMm + ' mm';
         if (key === 'strengthLabel' && !item.strengthLabel && Number.isFinite(item.strength)) return item.strength + ' / 5';
         return item[key];
       });
