@@ -45,10 +45,10 @@
   }
 
   function overallNotes(item) {
-    const official = item.officialNotes || [];
-    const reviews = item.reviewOverall || [];
-    const preset = item.generalSourceKind === 'distributor' ? [...reviews, ...official] : [...official, ...reviews];
-    const notes = [...new Set([...preset, ...(item.notes || [])].map(note => note.ko || note.en).filter(Boolean))];
+    if (!item.notes?.length && item.flavoringNotes?.length) {
+      return node('span','compare-stage','가향 정보 · '+item.flavoringNotes.map(note => note.ko).join(' · '));
+    }
+    const notes = [...new Set((item.notes || []).map(note => note.ko || note.en).filter(Boolean))];
     if (!notes.length) return missing('확인된 노트 없음');
     const list = node('ul', 'compare-notes');
     for (const label of notes.slice(0, 5)) list.append(node('li', '', label));

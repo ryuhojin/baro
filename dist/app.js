@@ -15,7 +15,7 @@
     for (const [index,item] of records.entries()) {
       if (!Number.isSafeInteger(item?.row) || item.row <= 0 || ids.has(item.row) || !isText(item.brand) || !isText(item.name) ||
           (item.featuredOrder != null && (!Number.isSafeInteger(item.featuredOrder) || item.featuredOrder < 0)) ||
-          !optionalList(item.notes,note) || !optionalList(item.officialNotes,note) || !optionalList(item.reviewOverall,note) ||
+          !optionalList(item.notes,note) || !optionalList(item.flavoringNotes,note) || !optionalList(item.officialNotes,note) || !optionalList(item.reviewOverall,note) ||
           !optionalList(item.stages,stage) || !optionalList(item.flavorReferences,reference) || !optionalList(item.reviews,review)) {
         throw new Error('Invalid cigar entry at array position '+index);
       }
@@ -79,14 +79,21 @@
   try { const persisted=JSON.parse(localStorage.getItem(favoritesKey)||localStorage.getItem('cigar-atlas-saved-v1')||'[]');if(Array.isArray(persisted)) saved=new Set(persisted.map(Number)); } catch {}
   const reviews = new Map(records.map(record => [record.row, record.reviews || []]));
   const items = records.map(record => {
-    const item = {...record, notes:record.notes || []};
+    const timed = (record.stages || []).filter(stage => stage.phase && stage.notes?.length);
+    const complete = timed.length === 3 && new Set(timed.map(stage => stage.phase)).size === 3;
+    const noteIndex = new Map();
+    for (const note of [...(record.notes || []), ...timed.flatMap(stage => stage.notes)]) {
+      const key = window.CigarWheel.noteKey(note);
+      if (!noteIndex.has(key)) noteIndex.set(key,note);
+    }
+    const item = {...record, notes:[...noteIndex.values()], stages:complete ? timed : []};
     const brandAliases = Object.entries(aliases)
       .filter(([key]) => norm(item.brand).includes(norm(key)) || norm(item.inventoryBrand).includes(norm(key)))
       .map(([,alias]) => alias);
     item.searchable = [item.name,item.koName,item.brand,item.inventoryName,item.inventoryBrand,...brandAliases,
       item.country,item.countryEn,item.company,item.vitola,item.wrapper,item.binder,item.filler,
       ...Object.values(item.leafDetails || {}).flatMap(value => Object.values(value || {})),
-      ...item.notes.flatMap(n => [n.ko,n.en,families[n.family]?.ko,families[n.family]?.en])]
+      ...[...item.notes,...(item.flavoringNotes || [])].flatMap(n => [n.ko,n.en,families[n.family]?.ko,families[n.family]?.en])]
       .filter(Boolean).map(norm).join('|');
     return item;
   });
@@ -323,37 +330,34 @@
     if (scopeText) scopeText.hidden = stage?.sourceKind === 'review';
     const noteList = $('#visible-notes');
     noteList.dataset.phase = key;
-    let displayNotes = notes;
-    let heading = '';
-    if (!stage && item.reviewOverall?.length) {
-      const base = item.officialNotes || [];
-      const notesByKey = new Map();
-      const reported = item.generalSourceKind === 'distributor' ? [...item.reviewOverall,...base] : [...base,...item.reviewOverall];
-      for (const note of [...reported,...notes]) {
-        const id = window.CigarWheel.noteKey(note);
-        if (!notesByKey.has(id)) notesByKey.set(id,note);
-      }
-      displayNotes = [...notesByKey.values()];
-      heading = '전체 향미';
-    } else if (!stage && !item.stages?.length) {
-      heading = '전체 향미';
-    }
-    noteList.innerHTML = (heading ? '<p class="note-kind">'+heading+'</p>' : '') + tags({notes:displayNotes},displayNotes.length);
+    const heading = !stage && !item.stages.length ? '<p class="note-kind">전체 향미</p>' : '';
+    noteList.innerHTML = heading + tags({notes},notes.length);
     if ($('#wheel-disclosure').open) {
-      window.CigarWheel.render($('#product-wheel'), {items, item: {...item, notes:displayNotes}});
+      window.CigarWheel.render($('#product-wheel'), {items, item: {...item, notes}});
     }
   }
   function flavorPanel(item) {
-    const scope = item.notesScope && (!item.officialNotes || item.officialNotes.length)
-      ? '<p class="scope-note" id="official-flavor-scope">'+(item.officialNotes?'공식 노트 · ':'')+esc(item.notesScope)+'</p>' : '';
-    const content = item.notes.length
-      ? stagePanel(item) + '<div id="visible-notes" aria-live="polite"></div>' +
-        scope +
+    const scope = item.notesScope ? '<p class="scope-note" id="official-flavor-scope">'+esc(item.notesScope)+'</p>' : '';
+    let content;
+    if (item.notes.length) {
+      content = stagePanel(item) + (item.overallSummary ? '<p class="overall-description">'+esc(item.overallSummary)+'</p>' : '') +
+        '<div id="visible-notes" aria-live="polite"></div>' + scope +
         '<details id="wheel-disclosure"><summary>'+icon('wheel')+
         '<span>플레이버 휠 <span class="when-closed">펼치기</span><span class="when-open">접기</span></span>'+
-        icon('down')+'</summary><div id="product-wheel"></div></details>'
-      : '<p class="source-note">확인된 플레이버 노트가 없습니다.</p>';
+        icon('down')+'</summary><div id="product-wheel"></div></details>';
+    } else if (item.flavoringNotes?.length) {
+      content = '<p class="note-kind">가향 정보</p>'+tags({notes:item.flavoringNotes},item.flavoringNotes.length)+
+        '<p class="scope-note">'+esc(item.flavoringScope)+'</p>';
+    } else {
+      content = '<p class="source-note">'+esc(item.tastingStatusNote || '확인된 플레이버 노트가 없습니다.')+'</p>';
+    }
     return '<section class="detail-panel" id="tasting-section"><h2>플레이버 노트</h2>'+content+flavorReferences(item)+'</section>';
+  }
+  function imageCredit(item) {
+    const ref = item.imageReference;
+    if (!ref?.licenseUrl || !ref.author || !/^https?:\/\//i.test(ref.licenseUrl) || !/^https?:\/\//i.test(ref.url || '')) return '';
+    return '<p class="photo-credit">사진 · <a target="_blank" rel="noopener noreferrer" href="'+esc(ref.url)+'">'+esc(ref.author)+'</a> · '+
+      '<a target="_blank" rel="noopener noreferrer" href="'+esc(ref.licenseUrl)+'">'+esc(ref.license)+'</a> · '+esc(ref.changes || '')+'</p>';
   }
   const reviewInitials = {'Cigar Aficionado':'CA', 'halfwheel':'HW', 'Blind Man’s Puff':'BMP'};
   function reviewBadges(item) {
@@ -388,7 +392,7 @@
     const index=list.findIndex(i=>i.row===x.row);
     const count=(index+1)+' / '+list.length;
     const btn=(dir,label,caption=false)=>'<button data-step="'+dir+'" type="button" aria-label="'+label+' 시가" '+(list.length<2?'disabled':'')+'>'+(dir<0?icon('prev'):'')+(caption?label:'')+(dir>0?icon('next'):'')+'</button>';
-    const scope=[x.verificationNote,x.scopeNote?.includes('접속 지역')?null:x.scopeNote,!x.notes.length&&x.notesScope].filter(Boolean);
+    const scope=[x.verificationNote,x.scopeNote?.includes('접속 지역')?null:x.scopeNote,!x.notes.length&&!x.flavoringNotes?.length&&!x.tastingStatusNote&&x.notesScope].filter(Boolean);
     const scopes=[...new Set(scope)].map(esc).join(' ');
     
     const overview=art(x,index);
@@ -401,7 +405,7 @@
       '<div class="detail-sections">'+specifications(x)+
       '<section class="detail-panel" id="leaf-section"><h2>담뱃잎 구성</h2>'+leafPanel(x)+
       (x.blendScope?'<p class="scope-note">'+esc(x.blendScope)+'</p>':'')+'</section>'+flavorPanel(x)+'</div>'+
-      (scopes?'<aside class="inventory-note"><p class="scope-note">'+scopes+'</p></aside>':'')+'</article>'+
+      (scopes?'<aside class="inventory-note"><p class="scope-note">'+scopes+'</p></aside>':'')+imageCredit(x)+'</article>'+
       '<div class="touch-pager" role="group" aria-label="시가 이동"><div class="wrap">'+btn(-1,'이전',true)+'<span>'+(browseAll?'전체 시가 ':'')+'<b>'+count+'</b></span>'+btn(1,'다음',true)+'</div></div>';
     if (x.notes.length) {
       showPhase(x,'all');

@@ -248,3 +248,6 @@ body.has-comparison{padding-bottom:calc(var(--compare-tray-height,106px) + 25px)
 
 .catalog-loading{min-height:42vh;padding-block:3rem;color:var(--muted)}
 .catalog-loading button{margin-top:12px}
+
+.overall-description{margin:0 0 .8rem;color:var(--ink);line-height:1.7}
+.photo-credit{margin:16px 0 0;color:var(--muted);font-size:.8rem}.photo-credit a{text-decoration:underline;text-underline-offset:3px}
